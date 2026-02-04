@@ -1,0 +1,864 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Define classes used to extend list functionality to make units easy."""
+
+from copy import deepcopy
+
+from milo import enumerations as en
+from milo import scientific_constants as sc
+from milo import atom
+
+
+class Positions:
+    """
+    Extend a list to make xyz positional data easy to use.
+
+    Always stored as angstrom
+    """
+
+    def __init__(self):
+        """Create the internal list that holds positions."""
+        self._positions = list()
+
+    def __len__(self):
+        """Return the length of _positions."""
+        return len(self._positions)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._positions, other._positions):
+            for q1, q2 in zip(p1, p2):
+                if q1 != q2:
+                    return False
+        return True
+    
+    def alter(self, index, x, y, z, units):
+        """Set the xyz position at index to new tuple."""
+        if units is en.DistanceUnit.ANGSTROM:
+            factor = 1
+        elif units is en.DistanceUnit.BOHR:
+            factor = sc.BOHR_TO_ANGSTROM
+        elif units is en.DistanceUnit.METER:
+            factor = sc.METER_TO_ANGSTROM
+        else:
+            raise ValueError(f"Unknown positions unit: {units}")
+        self._positions[index] = tuple(i * factor for i in (x, y, z))
+
+    def append(self, x, y, z, units):
+        """Append x, y, z as a tuple to the end of the list."""
+        if units is en.DistanceUnit.ANGSTROM:
+            factor = 1
+        elif units is en.DistanceUnit.BOHR:
+            factor = sc.BOHR_TO_ANGSTROM
+        elif units is en.DistanceUnit.METER:
+            factor = sc.METER_TO_ANGSTROM
+        else:
+            raise ValueError(f"Unknown positions unit: {units}")
+        self._positions.append(tuple(i * factor for i in (x, y, z)))
+
+    def as_angstrom(self, index=None):
+        """Return the entire list or specific index in angstroms."""
+        if index is None:
+            return [[p for p in row] for row in self._positions]
+        return self._positions[index]
+
+    def as_bohr(self, index=None):
+        """Return the entire list or specific index in bohr radii."""
+        factor = sc.ANGSTROM_TO_BOHR
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._positions]
+        return tuple(i * factor for i in self._positions[index])
+
+    def as_meter(self, index=None):
+        """Return the entire list or specific index in meters."""
+        factor = sc.ANGSTROM_TO_METER
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._positions]
+        return tuple(i * factor for i in self._positions[index])
+
+    @classmethod
+    def from_numpy(cls, array, units):
+        if units is en.DistanceUnit.ANGSTROM:
+            factor = 1
+        elif units is en.DistanceUnit.BOHR:
+            factor = sc.BOHR_TO_ANGSTROM
+        elif units is en.DistanceUnit.METER:
+            factor = sc.METER_TO_ANGSTROM
+        else:
+            raise ValueError(f"Unknown positions unit: {units}")
+
+        arr = factor * array
+
+        pos = cls()
+        pos._positions = list(map(tuple, arr))
+        return pos
+
+    @classmethod
+    def from_velocity(cls, velocities, change_in_time):
+        """
+        Return a displacement given a velocity and a time difference.
+
+        Δx = v * Δt
+        """
+        if not (isinstance(velocities, Velocities)
+                and isinstance(change_in_time, Time)):
+            raise TypeError(f"Cannot create Positions object from "
+                            f"'{type(velocities)}' and "
+                            f"'{type(change_in_time)}'.")
+        displacement = cls()
+        dt = change_in_time.as_second()
+        for (x, y, z) in velocities.as_meter_per_sec():
+            displacement.append(x * dt, y * dt, z * dt,
+                                units=en.DistanceUnit.METER)
+        return displacement
+
+    @classmethod
+    def from_acceleration(cls, acceleration, change_in_time):
+        """
+        Return a displacement given an acceleration and a time difference.
+
+        Δx = a*Δt^2
+        """
+        if not (isinstance(acceleration, Accelerations)
+                and isinstance(change_in_time, Time)):
+            raise TypeError(f"cannot create Positions object from "
+                            f"'{type(acceleration)}' and "
+                            f"'{type(change_in_time)}'")
+        displacement = cls()
+        dt2 = change_in_time.as_second() ** 2
+        for (x, y, z) in acceleration.as_meter_per_sec_sqrd():
+            displacement.append(x * dt2, y * dt2, z * dt2,
+                                units=en.DistanceUnit.METER)
+        return displacement
+
+    def __add__(self, other):
+        """Add operator functionality."""
+        if not isinstance(other, Positions):
+            return NotImplemented
+        total = Positions()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_angstrom(),
+                                              other.as_angstrom()):
+            total.append(x1 + x2, y1 + y2, z1 + z2,
+                         en.DistanceUnit.ANGSTROM)
+        return total
+
+    def __sub__(self, other):
+        """Subtraction operator functionality."""
+        if not isinstance(other, Positions):
+            return NotImplemented
+        difference = Positions()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_angstrom(),
+                                              other.as_angstrom()):
+            difference.append(x1 - x2, y1 - y2, z1 - z2,
+                              en.DistanceUnit.ANGSTROM)
+        return difference
+
+    def __mul__(self, other):
+        """Multiplication operator functionality."""
+        if not isinstance(other, (int, float)):
+            return NotImplemented
+        products = Positions()
+        for (x, y, z) in self.as_angstrom():
+            products.append(x * other, y * other, z * other,
+                            en.DistanceUnit.ANGSTROM)
+        return products
+
+    __rmul__ = __mul__
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for x, y, z in self._positions:
+            strings.append(f"{x:10.6f} {y:10.6f} {z:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"<Positions object with {len(self._positions)} atoms.>"
+
+
+class Velocities:
+    """
+    Extend a list to make xyz momentum data easy to use.
+
+    Always store as meters per second
+    """
+
+    def __init__(self):
+        """Create the internal list that holds velocities."""
+        self._velocities = list()
+
+    def __len__(self):
+        """Return the length of _velocities."""
+        return len(self._velocities)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._velocities, other._velocities):
+            for q1, q2 in zip(p1, p2):
+                if q1 != q2:
+                    return False
+        return True
+
+    def alter(self, index, x, y, z, units):
+        """Set the xyz velocity at index to new tuple."""
+        if units is en.VelocityUnit.METER_PER_SEC:
+            factor = 1
+        elif units is en.VelocityUnit.ANGSTROM_PER_FS:
+            factor = sc.ANGSTROM_TO_METER * (1 / sc.FROM_FEMTO)
+        elif units is en.VelocityUnit.ANGSTROM_PER_SEC:
+            factor = sc.ANGSTROM_TO_METER
+        else:
+            raise ValueError(f"Unknown velocity unit: {units}")
+        self._velocities[index] = tuple(i * factor for i in (x, y, z))
+
+    def append(self, x, y, z, units):
+        """Append x, y, z as a tuple to the end of the list."""
+        if units is en.VelocityUnit.METER_PER_SEC:
+            factor = 1
+        elif units is en.VelocityUnit.ANGSTROM_PER_FS:
+            factor = sc.ANGSTROM_TO_METER * (1 / sc.FROM_FEMTO)
+        elif units is en.VelocityUnit.ANGSTROM_PER_SEC:
+            factor = sc.ANGSTROM_TO_METER
+        else:
+            raise ValueError(f"Unknown velocity unit: {units}")
+        self._velocities.append(tuple(i * factor for i in (x, y, z)))
+
+    def as_meter_per_sec(self, index=None):
+        """Return the entire list or specific index in m/s."""
+        if index is None:
+            return [[v for v in row] for row in self._velocities]
+        return self._velocities[index]
+
+    def as_angstrom_per_fs(self, index=None):
+        """Return the entire list or specific index in angstrom/fs."""
+        factor = (sc.METER_TO_ANGSTROM * (1 / sc.TO_FEMTO))
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._velocities]
+        return tuple(i * factor for i in self._velocities[index])
+
+    def as_angstrom_per_sec(self, index=None):
+        """Return the entire list or specific index in angstrom/s."""
+        factor = sc.METER_TO_ANGSTROM
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._velocities]
+        return tuple(i * factor for i in self._velocities[index])
+
+    @classmethod
+    def from_acceleration(cls, acceleration, change_in_time):
+        """
+        Return a velocity given an acceleration and a time difference.
+
+        Δv = a*Δt
+        """
+        if not (isinstance(acceleration, Accelerations)
+                and isinstance(change_in_time, Time)):
+            raise TypeError(f"Cannot create Velocities object from "
+                            f"'{type(acceleration)}' and "
+                            f"'{type(change_in_time)}'.")
+        displacement = cls()
+        dt = change_in_time.as_second()
+        for (x, y, z) in acceleration.as_meter_per_sec_sqrd():
+            displacement.append(x * dt, y * dt, z * dt,
+                                units=en.VelocityUnit.METER_PER_SEC)
+        return displacement
+
+    @classmethod
+    def from_numpy(cls, array, units):
+        if units is en.VelocityUnit.METER_PER_SEC:
+            factor = 1
+        elif units is en.VelocityUnit.ANGSTROM_PER_FS:
+            factor = sc.ANGSTROM_TO_METER * (1 / sc.FROM_FEMTO)
+        elif units is en.VelocityUnit.ANGSTROM_PER_SEC:
+            factor = sc.ANGSTROM_TO_METER
+        else:
+            raise ValueError(f"Unknown velocity unit: {units}")
+
+        arr = factor * array
+
+        vel = cls()
+        vel._velocities = list(map(tuple, arr))
+        return vel
+
+    def __add__(self, other):
+        """Add operator functionality."""
+        if not isinstance(other, Velocities):
+            return NotImplemented
+        total = Velocities()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_meter_per_sec(),
+                                              other.as_meter_per_sec()):
+            total.append(x1 + x2, y1 + y2, z1 + z2,
+                         en.VelocityUnit.METER_PER_SEC)
+        return total
+
+    def __sub__(self, other):
+        """Subtraction operator functionality."""
+        if not isinstance(other, Velocities):
+            return NotImplemented
+        difference = Velocities()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_meter_per_sec(),
+                                              other.as_meter_per_sec()):
+            difference.append(x1 - x2, y1 - y2, z1 - z2,
+                              en.VelocityUnit.METER_PER_SEC)
+        return difference
+
+    def __mul__(self, other):
+        """Multiplication operator functionality."""
+        if not isinstance(other, (int, float)):
+            return NotImplemented
+        products = Velocities()
+        for (x, y, z) in self.as_meter_per_sec():
+            products.append(x * other, y * other, z * other,
+                            en.VelocityUnit.METER_PER_SEC)
+        return products
+
+    __rmul__ = __mul__
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for x, y, z in self._velocities:
+            strings.append(f"{x:10.6f} {y:10.6f} {z:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"<Velocities object with {len(self._velocities)} atoms.>"
+
+
+class Accelerations:
+    """
+    Extend a list to make xyz acceleration data easy to use.
+
+    Always store as meters per second squared
+    """
+
+    def __init__(self):
+        """Create the internal list that holds accelerations."""
+        self._accelerations = list()
+
+    def __len__(self):
+        """Return the length of _accelerations."""
+        return len(self._accelerations)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._accelerations, other._accelerations):
+            for q1, q2 in zip(p1, p2):
+                if q1 != q2:
+                    return False
+        return True
+
+    def alter(self, index, x, y, z, units):
+        """Set the xyz acceleration at index to new tuple."""
+        if units is en.AccelerationUnit.METER_PER_SEC_SQRD:
+            factor = 1
+        else:
+            raise ValueError(f"Unknown Acceleration units: {units}")
+        self._accelerations[index] = tuple(i * factor for i in (x, y, z))
+
+    def append(self, x, y, z, units):
+        """Append x, y, z as a tuple to the end of the list."""
+        if units is en.AccelerationUnit.METER_PER_SEC_SQRD:
+            factor = 1
+        else:
+            raise ValueError(f"Unknown Acceleration units: {units}")
+        self._accelerations.append(tuple(i * factor for i in (x, y, z)))
+
+    def as_meter_per_sec_sqrd(self, index=None):
+        """Return the entire list or specific index in m/s^2."""
+        if index is None:
+            return [[a for a in row] for row in self._accelerations]
+        return self._accelerations[index]
+
+    @classmethod
+    def from_forces(cls, forces, atoms):
+        """
+        Return an acceleration given forces and a masses.
+
+        F = ma --> a = F / m
+        """
+        if not (isinstance(forces, Forces) and isinstance(atoms, list)
+                and isinstance(atoms[0], atom.Atom)):
+            raise TypeError(f"Cannot create Accelerations object from"
+                            f"'{type(forces)}' and '{type(atoms)}'.")
+        accelerations = cls()
+        atom_masses_kg = [element.mass * sc.AMU_TO_KG for element in atoms]
+        for mass, (x, y, z) in zip(atom_masses_kg, forces.as_newton()):
+            accelerations.append(x / mass, y / mass, z / mass,
+                                 en.AccelerationUnit.METER_PER_SEC_SQRD)
+        return accelerations
+
+    @classmethod
+    def from_numpy(cls, array, units):
+        if units is en.AccelerationUnit.METER_PER_SEC_SQRD:
+            factor = 1
+        else:
+            raise ValueError(f"Unknown Acceleration units: {units}")
+
+        arr = factor * array
+
+        acc = cls()
+        acc._accelerations = list(map(tuple, arr))
+        return acc
+
+    def __add__(self, other):
+        """Add operator functionality."""
+        if not isinstance(other, Accelerations):
+            return NotImplemented
+        total = Accelerations()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_meter_per_sec_sqrd(),
+                                              other.as_meter_per_sec_sqrd()):
+            total.append(x1 + x2, y1 + y2, z1 + z2,
+                         en.AccelerationUnit.METER_PER_SEC_SQRD)
+        return total
+
+    def __sub__(self, other):
+        """Subtraction operator functionality."""
+        if not isinstance(other, Accelerations):
+            return NotImplemented
+        difference = Accelerations()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_meter_per_sec_sqrd(),
+                                              other.as_meter_per_sec_sqrd()):
+            difference.append(x1 - x2, y1 - y2, z1 - z2,
+                              en.AccelerationUnit.METER_PER_SEC_SQRD)
+        return difference
+
+    def __mul__(self, other):
+        """Multiplication operator functionality."""
+        if not isinstance(other, (int, float)):
+            return NotImplemented
+        products = Accelerations()
+        for (x, y, z) in self.as_meter_per_sec_sqrd():
+            products.append(x * other, y * other, z * other,
+                            en.AccelerationUnit.METER_PER_SEC_SQRD)
+        return products
+
+    __rmul__ = __mul__
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for x, y, z in self._accelerations:
+            strings.append(f"{x:10.6f} {y:10.6f} {z:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"<Accelerations object with {len(self._accelerations)} atoms.>"
+
+
+class Forces:
+    """
+    Extend a list to make xyz forces data easy to use.
+
+    Always store as Newtons
+    """
+
+    def __init__(self):
+        """Create the internal list that holds forces."""
+        self._forces = list()
+
+    def __len__(self):
+        """Return the length of _forces."""
+        return len(self._forces)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._forces, other._forces):
+            for q1, q2 in zip(p1, p2):
+                if q1 != q2:
+                    return False
+        return True
+    
+    def append(self, x, y, z, units):
+        """Append x, y, z as a tuple to the end of the list."""
+        if units is en.ForceUnit.NEWTON:
+            factor = 1
+        elif units is en.ForceUnit.DYNE:
+            factor = sc.DYNE_TO_NEWTON
+        elif units is en.ForceUnit.MILLIDYNE:
+            factor = sc.FROM_MILLI * sc.DYNE_TO_NEWTON
+        elif units is en.ForceUnit.HARTREE_PER_BOHR:
+            factor = sc.HARTREE_PER_BOHR_TO_NEWTON
+        elif units is en.ForceUnit.EV_PER_ANG:
+            factor = sc.EV_PER_ANG_TO_NEWTON
+        else:
+            raise ValueError(f"Unknown Force units: {units}")
+        self._forces.append(tuple(i * factor for i in (x, y, z)))
+
+    def as_newton(self, index=None):
+        """Return the entire list or specific index in newtons."""
+        if index is None:
+            return deepcopy(self._forces)
+        return self._forces[index]
+
+    def as_dyne(self, index=None):
+        """Return the entire list or specific index in dyne."""
+        factor = sc.NEWTON_TO_DYNE
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._forces]
+        return tuple(i * factor for i in self._forces[index])
+
+    def as_millidyne(self, index=None):
+        """Return the entire list or specific index in millidyne."""
+        factor = sc.NEWTON_TO_DYNE * sc.TO_MILLI
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._forces]
+        return tuple(i * factor for i in self._forces[index])
+
+    def as_hartree_per_bohr(self, index=None):
+        """Return the entire list or specific index in hartree/bohr."""
+        factor = sc.NEWTON_TO_HARTREE_PER_BOHR
+        if index is None:
+            return [tuple(i * factor for i in j) for j in self._forces]
+        return tuple(i * factor for i in self._forces[index])
+
+    def __add__(self, other):
+        """Add operator functionality."""
+        if not isinstance(other, Forces):
+            return NotImplemented
+        total = Forces()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_newton(),
+                                              other.as_newton()):
+            total.append(x1 + x2, y1 + y2, z1 + z2,
+                         en.ForceUnit.NEWTON)
+        return total
+
+    def __sub__(self, other):
+        """Subtraction operator functionality."""
+        if not isinstance(other, Forces):
+            return NotImplemented
+        difference = Forces()
+        for (x1, y1, z1), (x2, y2, z2) in zip(self.as_newton(),
+                                              other.as_newton()):
+            difference.append(x1 - x2, y1 - y2, z1 - z2,
+                              en.ForceUnit.NEWTON)
+        return difference
+
+    def __mul__(self, other):
+        """Multiplication operator functionality."""
+        if not isinstance(other, (int, float)):
+            return NotImplemented
+        products = Forces()
+        for (x, y, z) in self.as_newton():
+            products.append(x * other, y * other, z * other,
+                            en.ForceUnit.NEWTON)
+        return products
+
+    __rmul__ = __mul__
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for x, y, z in self._forces:
+            strings.append(f"{x:10.6f}{y:10.6f}{z:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"<Forces object with {len(self._forces)} atoms.>"
+
+
+class Frequencies:
+    """
+    Extend a list to make frequency data easy to use.
+
+    Always store as RECIP_CM
+    """
+
+    def __init__(self):
+        """Create the internal list that holds forces."""
+        self._frequencies = list()
+
+    def __len__(self):
+        """Return the length of _frequencies."""
+        return len(self._frequencies)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._frequencies, other._frequencies):
+            if p1 != p2:
+                return False
+        return True
+
+    def append(self, frequency, units):
+        """Append frequency to the end of the list."""
+        if units is en.FrequencyUnit.RECIP_CM:
+            factor = 1
+        else:
+            raise ValueError(f"Unknown frequency units: {units}")
+        self._frequencies.append(frequency * factor)
+
+    def as_recip_cm(self, index=None):
+        """Return the entire list or specific index in cm^-1."""
+        if index is None:
+            return deepcopy(self._frequencies)
+        return self._frequencies[index]
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for frequency in self._frequencies:
+            strings.append(f"{frequency:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return (f"<Frequency object with {len(self._frequencies)} "
+                f"vibrational modes.>")
+
+
+class ForceConstants:
+    """
+    Extend a list to make force constant data easy to use.
+
+    Always store as Newtons per meter
+    """
+
+    def __init__(self):
+        """Create the internal list that holds forces."""
+        self._force_constants = list()
+
+    def __len__(self):
+        """Return the length of _force_constants."""
+        return len(self._force_constants)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._force_constants, other._force_constants):
+            if p1 != p2:
+                return False
+        return True
+
+    def append(self, force_constant, units):
+        """Append force_constant to the end of the list."""
+        if units is en.ForceConstantUnit.NEWTON_PER_METER:
+            factor = 1
+        elif units is en.ForceConstantUnit.MILLIDYNE_PER_ANGSTROM:
+            factor = (sc.FROM_MILLI * sc.DYNE_TO_NEWTON
+                      * (1 / sc.ANGSTROM_TO_METER))
+        else:
+            raise ValueError(f"Unknown Force Constant Units: {units}")
+        self._force_constants.append(force_constant * factor)
+
+    def as_newton_per_meter(self, index=None):
+        """Return the entire list or specific index in N/m."""
+        if index is None:
+            return deepcopy(self._force_constants)
+        return self._force_constants[index]
+
+    def as_millidyne_per_angstrom(self, index=None):
+        """Return the entire list or specific index in millidyne/angstrom."""
+        factor = (sc.TO_MILLI * sc.NEWTON_TO_DYNE
+                  * (1 / sc.METER_TO_ANGSTROM))
+        if index is None:
+            return [i * factor for i in self._force_constants]
+        return self._force_constants[index] * factor
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for force_constant in self._force_constants:
+            strings.append(f"{force_constant:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return (f"<ForceConstants object with {len(self._force_constants)} "
+                f"force constants.>")
+
+
+class Masses:
+    """
+    Extend a list to make force constant data easy to use.
+
+    Always store as amu
+    """
+
+    def __init__(self):
+        """Create the internal list that holds forces."""
+        self._masses = list()
+
+    def __len__(self):
+        """Return the length of _masses."""
+        return len(self._masses)
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        for p1, p2 in zip(self._masses, other._masses):
+            if p1 != p2:
+                return False
+        return True
+
+    def append(self, mass, units):
+        """Append mass as a tuple to the end of the list."""
+        if units is en.MassUnit.AMU:
+            factor = 1
+        elif units is en.MassUnit.KILOGRAM:
+            factor = sc.KG_TO_AMU
+        elif units is en.MassUnit.GRAM:
+            factor = sc.TO_KILO * sc.KG_TO_AMU
+        else:
+            raise ValueError(f"Unknown Mass Units: {units}")
+        self._masses.append(mass * factor)
+
+    def as_amu(self, index=None):
+        """Return the entire list or specific index in amu."""
+        if index is None:
+            return deepcopy(self._masses)
+        return self._masses[index]
+
+    def as_kilogram(self, index=None):
+        """Return the entire list or specific index in kg."""
+        factor = sc.AMU_TO_KG
+        if index is None:
+            return [i * factor for i in self._masses]
+        return self._masses[index] * factor
+
+    def as_gram(self, index=None):
+        """Return the entire list or specific index in grams."""
+        factor = sc.AMU_TO_KG * sc.FROM_KILO
+        if index is None:
+            return [i * factor for i in self._masses]
+        return self._masses[index] * factor
+
+    def __str__(self):
+        """Return structure as multiline string."""
+        strings = []
+        for mass in self._masses:
+            strings.append(f"{mass:10.6f}")
+        return '\n'.join(strings)
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"<Mass object with {len(self._masses)} masses.>"
+
+
+class Time:
+    """
+    Extend an float for easy usage of time data.
+
+    Always store in seconds
+    """
+
+    def __init__(self, time, unit=en.TimeUnit.SECOND):
+        """Create a time object."""
+        if unit is en.TimeUnit.SECOND:
+            self.time = time
+        elif unit is en.TimeUnit.FEMTOSECOND:
+            self.time = time * sc.FROM_FEMTO
+        else:
+            raise ValueError(f"Unknown Time units: {unit}")
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        if self.time != other.time:
+            return False
+        return True
+
+    def as_second(self):
+        """Return the value in seconds."""
+        return self.time
+
+    def as_femtosecond(self):
+        """Return the value in femtoseconds."""
+        return self.time * sc.TO_FEMTO
+
+    def as_atomic(self):
+        """atomic units of time"""
+        return self.time * sc.SECOND_TO_ATOMIC
+
+    def __str__(self):
+        """Return structure as string."""
+        return f"{self.time} seconds"
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"Time({self.time})"
+
+
+class Energy:
+    """
+    Extend a float easy usage of energy data.
+
+    Always store as Joules
+    """
+
+    def __init__(self, energy, unit=en.EnergyUnit.JOULE):
+        """Create the internal list that holds energies."""
+        if unit is en.EnergyUnit.JOULE:
+            self.energy = energy
+        elif unit is en.EnergyUnit.KCAL_PER_MOLE:
+            self.energy = energy * sc.KCAL_PER_MOLE_TO_JOULE
+        elif unit is en.EnergyUnit.MILLIDYNE_ANGSTROM:
+            self.energy = energy * sc.MILLIDYNE_ANGSTROM_TO_JOULE
+        elif unit is en.EnergyUnit.HARTREE:
+            self.energy = energy * sc.HARTREE_TO_JOULE
+        elif unit is en.EnergyUnit.ELECTRONVOLT:
+            self.energy = energy * sc.ELECTRONVOLT_TO_JOULE
+        else:
+            raise ValueError(f"Unknown Energy Units: {unit}")
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return False
+        return self.energy == other.energy
+   
+    def __lt__(self, other):
+        if not isinstance(other, Energy):
+            raise TypeError
+        return self.energy < other.energy
+
+    def as_joule(self):
+        """Return the entire list or specific index in joules."""
+        return self.energy
+
+    def as_kcal_per_mole(self):
+        """Return the entire list or specific index in kcal/mol."""
+        return self.energy * sc.JOULE_TO_KCAL_PER_MOLE
+
+    def as_millidyne_angstrom(self):
+        """Return the entire list or specific index in mdyne*angstrom."""
+        return self.energy * sc.JOULE_TO_MILLIDYNE_ANGSTROM
+
+    def as_hartree(self):
+        """Return the entire list or specific index in hartrees."""
+        return self.energy * sc.JOULE_TO_HARTREE
+
+    def __add__(self, other):
+        """Add operator functionality."""
+        if not isinstance(other, Energy):
+            return NotImplemented
+        return Energy(self.energy + other.energy)
+
+    def __sub__(self, other):
+        """Add operator functionality."""
+        if not isinstance(other, Energy):
+            return NotImplemented
+        return Energy(self.energy - other.energy)
+
+    def __mul__(self, other):
+        """Multiplication operator functionality."""
+        if not isinstance(other, (int, float)):
+            return NotImplemented
+        return Energy(self.energy * other)
+
+    __rmul__ = __mul__
+
+    def __str__(self):
+        """Return structure as string."""
+        return f"{self.energy} joules"
+
+    def __repr__(self):
+        """Return object representation."""
+        return f"Energy({self.energy})"
+

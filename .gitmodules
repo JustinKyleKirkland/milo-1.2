@@ -1,0 +1,3 @@
+[submodule "src/AaronTools"]
+	path = src/AaronTools
+	url = https://github.com/QChASM/AaronTools.py.git

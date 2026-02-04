@@ -1,0 +1,74 @@
+[build-system]
+requires = [
+	"setuptools>=68.0",
+	"wheel",
+	"Cython",
+	"numpy",
+    "setuptools_git",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "milo"
+version = "1.2.0"
+authors = [
+	{ name="Daniel H. Ess", email="dhe@byu.edu" },
+	{ name="Anthony J. Schaefer" },
+	{ name="Matthew Teynor" },
+	{ name="Nathan Wohlgemuth" },
+	{ name="Lily Carlson" },
+	{ name="Johnny Huang" },
+	{ name="Samuel L. Pugh" },
+	{ name="Benjamin O. Grant" },
+	{ name="R. Spencer Hamilton" },
+	{ name="Ryan Carlsen" },
+	{ name="Joshua Wheeler" },
+	{ name="Nathan K. Morgan" },
+	{ name="Michael Davenport" },
+	{ name="Kevin Quirion" },
+]
+description = "a BOMD package"
+readme = "README.md"
+requires-python = ">=3.6"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.6",
+    "Programming Language :: Python :: 3.7",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+dependencies = [
+]
+
+
+[project.urls]
+"Homepage" = "https://github.com/DanielEss-lab/milo"
+"Bug Tracker" = "https://github.com/DanielEss-lab/milo/issues"
+
+
+[tool.setuptools]
+packages = [
+    "milo",
+    "milo.input_parsing",
+    "milo.velocity_sampling",
+    "unixmilo",
+    "AaronTools",
+    "AaronTools.theory",
+    "AaronTools.test",
+    "AaronTools.utils",
+]
+
+[tools.setuptools.package-dir]
+milo = "src/milo"
+unixmilo = "src/unixmilo"
+AaronTools = "src/AaronTools"
