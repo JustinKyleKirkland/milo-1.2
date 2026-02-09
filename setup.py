@@ -88,6 +88,9 @@ setup_args = {
         	"qm/cioverlap/*.c",
         	"qm/cioverlap/*.h",
         ],
+        "milo": [
+            "Milo 1.2.0 User Manual.pdf",
+        ],
     }
 }
 

@@ -1,12 +1,12 @@
 ## Please cite Milo 1.2.0 as:
-Milo, Revision 1.2.0, M. S. Teynor, N. Wohlgemuth, L. Carlson, J. Huang, S. L. Pugh, B. O. Grant, R. S. Hamilton, R. Carlsen, A. Schaefer, J. Wheeler, N. K. Morgan, M. Davenport, and D. H. Ess, Brigham Young University, Provo UT, 2021.
+Milo, Revision 1.2.0, A. J. Schaefer, M. S. Teynor, N. Wohlgemuth, M. T. Davenport, N. K. Morgan, K. Quirion, L. Carlson, J. Huang, S. L. Pugh, B. O. Grant, R. S. Hamilton, R. Carlsen, D. H. Ess, Brigham Young University, Provo UT, 2026.
 
 ### Requirements
 #### Python:
 Milo is expected to work with Python 3.6+, but will not work with Python 3.5 or older.
 
 #### QM Software:
-Milo can interface with Gaussian 16 or 09, ORCA 4 or 5, Psi4, Q-Chem, and xTB to perform force calculation. See the manual for details on specifying which program you are interfacing with
+Milo can interface with Gaussian 16 or 09, ORCA 5 or 6, Psi4, Q-Chem, BAGEL, ASE, or xTB to perform force calculation. See the manual for details on specifying which program you are interfacing with
 
 #### Operating System:
 Milo works on both Unix-based and Windows 10+ operating systems through the command line. To install on windows, a C/C++ compiler (e.g. Microsoft Visual Studio) is required.
@@ -31,7 +31,7 @@ You are now ready to run your first Milo job.
 ### Using Milo
 To run a Milo job with Gaussian 16 in a Bash environment:
 ```sh
-module load python/3.8
+module load python
 module load g16
 python -m milo job.in -e g16 > job.out
 ```
