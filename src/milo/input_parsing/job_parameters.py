@@ -589,7 +589,7 @@ class JobParameters():
                 pairs = []
                 signs = []
                 while data:
-                    bond_match = re.match("([-+]?)(\d+),(\d+)", data)
+                    bond_match = re.match(r"([-+]?)(\d+),(\d+)", data)
                     pairs.append([
                         int(bond_match.group(2)) - 1,
                         int(bond_match.group(3)) - 1,
@@ -1005,7 +1005,7 @@ class JobParameters():
             if coord_type.casefold() == "bonds":
                 coord_data = ["bonds", list(), list()]
                 while data:
-                    bond_match = re.match("([-+]?)(\d+),(\d+)", data)
+                    bond_match = re.match(r"([-+]?)(\d+),(\d+)", data)
                     coord_data[1].append([
                         int(bond_match.group(2)) - 1,
                         int(bond_match.group(3)) - 1,

@@ -57,7 +57,10 @@ def get_program_handler(program_state, nonadiabatic=False, spinorbit=False):
     
     if program_state.api_id is en.API.AARONTOOLS:
         if not WITH_AARONTOOLS:
-            raise RuntimeError("unable to use AaronTools API - AaronTools could not be imported:\n%s" % e)
+            raise RuntimeError(
+                "unable to use AaronTools API - AaronTools could not be imported:\n%s"
+                % _aarontools_error
+            )
         
         if program_state.program_id is en.ProgramID.GAUSSIAN:
             if spinorbit:
@@ -2527,7 +2530,7 @@ class MiloBagelHandler(ProgramHandler):
         done = False
         with open(out_file_name) as log_file:
             for line in log_file:
-                if re.search("\* .+ energy:", line):
+                if re.search(r"\* .+ energy:", line):
                     energy = float(line.split()[-1])
                 if "* Nuclear energy gradient" in line:
                     this_force = np.zeros((len(ps.atoms), 3))

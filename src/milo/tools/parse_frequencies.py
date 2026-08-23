@@ -228,7 +228,7 @@ def parse_gaussian_header(input_iterable, ps: ProgramState):
                 invalid = Method.sanity_check_method(t.split("/")[0], "gaussian") and "oniom" not in t.casefold()
                 # invalid method, add as route keyword
                 if invalid:
-                    match = re.match("([\S]+)(?:=\(([\S]+)\)|=([\S]+))?", t)
+                    match = re.match(r"([\S]+)(?:=\(([\S]+)\)|=([\S]+))?", t)
                     key = match.group(1)
                     if match.group(2):
                         options = match.group(2)

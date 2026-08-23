@@ -169,7 +169,7 @@ def print_energy_summary(ps):
 
     if ps.temperatures:
         temp = ps.temperatures[-1]
-        print(f"    Temperature (K): %29.3f" % temp)
+        print("    Temperature (K): %29.3f" % temp)
 
     if ps.bias_energies:
         pot_bias = ps.bias_energies[-1].as_kcal_per_mole()

@@ -348,7 +348,7 @@ def parse_input(input_iterable, ps: ProgramState, printLevel=logging.INFO):
         rho = np.zeros((n_states, n_states), dtype=np.cdouble)
         for i, line in enumerate(rho_data):
             # find all complex numbers in the line
-            for j, coeff in enumerate(re.findall("-?\d+\.\d+e[+-]\d+\s*[+-]\s*\d+\.\d+e[+-]\d+j", line)):
+            for j, coeff in enumerate(re.findall(r"-?\d+\.\d+e[+-]\d+\s*[+-]\s*\d+\.\d+e[+-]\d+j", line)):
                 rho[i, j] = complex(coeff)
         ps.rho = rho
 
@@ -960,7 +960,7 @@ def parse_aarontools_theory(ps: ProgramState, input_data: dict):
         theory = ps.theory
         for item in input_data[section]:
             theory.kwargs.setdefault(option, list())
-            state = re.search("state\s+(\d+)", item)
+            state = re.search(r"state\s+(\d+)", item)
             if state:
                 theory = ps.state_theories[state]
                 continue

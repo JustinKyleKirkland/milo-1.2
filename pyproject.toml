@@ -49,6 +49,63 @@ classifiers = [
 dependencies = [
 ]
 
+[project.optional-dependencies]
+test = [
+    "pytest>=7.0",
+    "numpy",
+    "scipy",
+]
+dev = [
+    "pytest>=7.0",
+    "numpy",
+    "scipy",
+    "ruff==0.16.4",
+]
+
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+# vendored code and the AaronTools submodule are not ours to lint
+extend-exclude = ["src/AaronTools", "src/unixmilo", "unixmilo"]
+
+[tool.ruff.lint]
+select = [
+    "F",      # pyflakes, catches undefined and unused names
+    "E4",     # import placement
+    "E7",     # statement level mistakes
+    "E9",     # syntax and IO errors
+    "W605",   # invalid escape sequence in a string
+    "B",      # bugbear, catches likely logic mistakes
+    "PLE",    # pylint errors
+    "RUF100", # unused noqa directives
+]
+# Deferred, not accepted. Each of these fires widely across the existing
+# code and clearing it is churn that would collide with in flight work.
+# Counts are from the first run on src/milo.
+ignore = [
+    "F401",  # 20x unused import, needs review, some may be re-exports
+    "F841",  # 9x unused variable, a few look like dropped logic
+    "B007",  # 13x unused loop control variable
+    "B008",  # function call in argument default
+    "B023",  # loop variable binding in a closure
+    "B028",  # warnings.warn without an explicit stacklevel
+    "B904",  # 73x raise without `from` inside an except block
+    "B905",  # zip without an explicit strict=
+    "E741",  # 1x ambiguous variable name
+]
+
+[tool.ruff.lint.per-file-ignores]
+# `word == bool(word)` is a real bug that changes behaviour to fix, so it
+# is being handled in the bug fix series rather than here.
+"src/milo/input_parsing/input_parser.py" = ["B015"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["ignore::SyntaxWarning"]
 
 [project.urls]
 "Homepage" = "https://github.com/DanielEss-lab/milo"
