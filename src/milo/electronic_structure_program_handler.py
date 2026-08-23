@@ -27,7 +27,6 @@ from milo.scientific_constants import (
     AMU_TO_KG,
     WAVENUMBER_TO_HARTREE,
 )
-from milo.scientific_constants import h_JOULE_SEC as PLANCKS_CONSTANT
 
 try:
     from AaronTools.fileIO import FileReader
@@ -882,7 +881,12 @@ class NumericalNonAdiabaticSurfaceHopHandler(ProgramHandler):
             current_kinetic *= AMU_TO_KG
             current_kinetic *= JOULE_TO_HARTREE
 
+            # atomic units throughout, so hbar is 1
+            dt = program_state.step_size.as_atomic()
             tau = np.zeros(number_of_states)
+            # amplitude damping factor exp(-dt / 2 tau_i)
+            # the running state is not damped, it is renormalized below
+            exp_tau = np.ones(number_of_states)
             for i in range(0, number_of_states):
                 if i == program_state.current_electronic_state:
                     continue
@@ -891,12 +895,9 @@ class NumericalNonAdiabaticSurfaceHopHandler(ProgramHandler):
                     program_state.state_energies[-1][current_state].as_hartree()
                 )
                 tau[i] = (
-                    PLANCKS_CONSTANT * (
-                        1 + program_state.ecd_parameter.as_hartree() / current_kinetic)
-                        / (2 * np.pi * nrg_difference)
-                )
-
-            exp_tau = np.exp(tau)
+                    1 + program_state.ecd_parameter.as_hartree() / current_kinetic
+                ) / nrg_difference
+                exp_tau[i] = np.exp(-dt / (2 * tau[i]))
 
             rho_update = 1.
             if program_state.electronic_propagation_type == "coefficient":
@@ -908,7 +909,7 @@ class NumericalNonAdiabaticSurfaceHopHandler(ProgramHandler):
                             program_state.state_coefficients[i_state]
                         )
 
-                program_state.state_coefficients[current_state] = np.sqrt(
+                program_state.state_coefficients[current_state] *= np.sqrt(
                     rho_update / program_state.rho[current_state, current_state]
                 )
 

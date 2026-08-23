@@ -214,9 +214,9 @@ def cdot(n_states, state_multiplicities, eenergy, coupling, coefficients):
             if i == j:
                 continue
             if state_multiplicities[i] == state_multiplicities[j]:
-                nac_term += np.cdouble(coupling[i][j]) * coefficients[j]
+                nac_term[i] += np.cdouble(coupling[i][j]) * coefficients[j]
             else:
-                soc_term += np.cdouble(coupling[i][j]) * coefficients[j]
+                soc_term[i] += np.cdouble(coupling[i][j]) * coefficients[j]
 
     return -1.0j * coefficients * (eenergy - eenergy[0]) - nac_term - 1.0j * soc_term
     
@@ -245,13 +245,13 @@ def rk4_coeff(
         
         k1 = edt * c_dot
         kfunction = 0.5 * k1
-        coeff_new = current_coefficients + kfunction
+        coeff_new = coef + kfunction
 
         c_dot = cdot(n_states, state_multiplicities, eenergy, coupling, coeff_new)
 
         k2 = edt * c_dot
         kfunction = (np.sqrt(2.) - 1) * k1 / 2 + (1 - np.sqrt(2) / 2) * k2
-        coeff_new = current_coefficients + kfunction
+        coeff_new = coef + kfunction
 
         c_dot = cdot(n_states, state_multiplicities, eenergy, coupling, coeff_new)
 
